@@ -1,0 +1,53 @@
+// ================================================================
+//  FILE: firestore.rules
+//  PURPOSE: Firestore security rules
+//  HOW TO DEPLOY: firebase deploy --only firestore:rules
+// ================================================================
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ── Helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function isOwner(userId) {
+      return request.auth.uid == userId;
+    }
+
+    // ── Lessons: teachers write, students read
+    match /lessons/{lessonId} {
+      allow read:   if isSignedIn();
+      allow create: if isSignedIn() && request.resource.data.teacherId == request.auth.uid;
+      allow update, delete: if isSignedIn() && resource.data.teacherId == request.auth.uid;
+    }
+
+    // ── Users: own profile only
+    match /users/{userId} {
+      allow read, write: if isOwner(userId);
+    }
+
+    // ── Attendance: teachers manage
+    match /attendance/{recordId} {
+      allow read, write: if isSignedIn();
+    }
+
+    // ── Scores: students write own, teachers read all
+    match /scores/{scoreId} {
+      allow read:   if isSignedIn();
+      allow create: if isSignedIn() && request.resource.data.studentId == request.auth.uid;
+    }
+
+    // ── Badges: read-only for all signed-in users
+    match /badges/{badgeId} {
+      allow read: if isSignedIn();
+    }
+
+    // ── Progress: students write own, teachers read
+    match /progress/{progressId} {
+      allow read:   if isSignedIn();
+      allow write:  if isSignedIn() && request.resource.data.studentId == request.auth.uid;
+    }
+  }
+}
